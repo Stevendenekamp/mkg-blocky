@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>MKG Formule‑Editor</title>
+  <style>
+    html, body {height:100%; margin:0}
+    /* Linker canvas (Blockly) */
+    #blocklyDiv {
+      position:absolute; top:0; left:0; right:420px; bottom:0;
+      background:#f7f7f7
+    }
+    /* Rechter paneel (output/knoppen) */
+    #side {
+      position:absolute; top:0; right:0; width:410px; bottom:0;
+      padding:12px; overflow:auto; border-left:1px solid #ddd; font-family:system-ui
+    }
+    pre {white-space:pre-wrap; background:#fff; border:1px solid #eee; padding:8px; min-height:140px}
+    select, button {margin-right:6px}
+  </style>
+
+  <!-- ✅ Laad Blockly CORRECT, vóór je eigen scripts -->
+  <script src="https://unpkg.com/blockly/blockly.min.js"></script>
+</head>
+<body>
+  <div id="blocklyDiv"></div>
+
+  <div id="side">
+    <h3>MKG‑formule</h3>
+    <label>
+      Context:
+      <select id="ctx">
+        <option value="text">Memo/Oms (tekst)</option>
+        <option value="qty">Aantal/Qty (numeriek)</option>
+      </select>
+    </label>
+    <div style="margin:8px 0 12px">
+      <button id="copyBtn">Kopieer</button>
+      <button id="saveBtn">Save</button>
+      <button id="loadBtn">Load</button>
+    </div>
+    <pre id="code"></pre>
+  </div>
+
+  <!-- ✅ Je eigen modules NA het laden van Blockly -->
+  <script type="module">
+    import {toolbox, defineBlocks} from './blocks.js';
+    import {mkgGenerator, updateContext} from './generator.js';
+
+    // 1) Blokken registreren vóór inject
+    defineBlocks();
+
+    // 2) Injecteren met jouw toolbox
+    const workspace = Blockly.inject('blocklyDiv', {toolbox});
+
+    // 3) Live code‑preview
+    const out = document.getElementById('code');
+    function render() {
+      const code = mkgGenerator.workspaceToCode(workspace);
+      out.textContent = code || '';
+    }
+    workspace.addChangeListener(() => {
+      if (!workspace.isDragging()) render();
+    });
+
+    // 4) Context wisselen => bepaalt {=IF(...)} vs =IF(...)
+    const ctxSel = document.getElementById('ctx');
+    ctxSel.addEventListener('change', e => { updateContext(e.target.value); render(); });
+    updateContext(ctxSel.value);
+    render();
+
+    // 5) Copy / Save / Load
+    document.getElementById('copyBtn').onclick = async () => {
+      await navigator.clipboard.writeText(out.textContent ?? '');
+      alert('Gekopieerd');
+    };
+    document.getElementById('saveBtn').onclick = () => {
+      const state = Blockly.serialization.workspaces.save(workspace);
+      localStorage.setItem('mkg_ws', JSON.stringify(state));
+      alert('Workspace opgeslagen');
+    };
+    document.getElementById('loadBtn').onclick = () => {
+      const state = JSON.parse(localStorage.getItem('mkg_ws') || 'null');
+      if (state) Blockly.serialization.workspaces.load(state, workspace);
+    };
+  </script>
+</body>
+</html>
